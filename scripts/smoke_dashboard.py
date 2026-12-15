@@ -22,9 +22,12 @@ def assert_healthy(app: AppTest) -> None:
 app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=40).run()
 assert_healthy(app)
 assert [tab.label for tab in app.tabs] == [
-    "Overview", "Forecasts & stress", "Day detail", "Pipeline health"
+    "Portfolio", "Model comparison", "Daily replay", "Data quality"
 ]
-assert any("Synthetic demo" in element.value for element in app.markdown)
+html_blocks = [element.proto.body for element in app.get("html")]
+assert any("TailRisk Lab" in html and "Synthetic demo" in html for html in html_blocks)
+assert any('aria-label="Model scores"' in html and "Breach rate" in html for html in html_blocks)
+assert any(metric.label == "Return in window" for metric in app.metric)
 assert any(metric.label == "Actual loss" for metric in app.metric)
 assert any(metric.label == "Rows accepted" for metric in app.metric)
 assert pd.Timestamp(app.selectbox(key="day-target").value).date() == date(2020, 3, 16)

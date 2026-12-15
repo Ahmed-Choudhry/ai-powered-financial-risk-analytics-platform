@@ -1,9 +1,12 @@
 [theme]
-base = "dark"
-primaryColor = "#5EE2BD"
-backgroundColor = "#0B1320"
-secondaryBackgroundColor = "#142133"
-textColor = "#EBF1FA"
+base = "light"
+primaryColor = "#245644"
+backgroundColor = "#F8F7F2"
+secondaryBackgroundColor = "#EEEDE5"
+textColor = "#202B25"
+borderColor = "#CECEC2"
+showWidgetBorder = true
+baseRadius = "0.25rem"
 font = "sans serif"
 
 [server]

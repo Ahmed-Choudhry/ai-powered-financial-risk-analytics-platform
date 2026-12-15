@@ -4,8 +4,6 @@
 
 A reproducible portfolio risk pipeline for ten U.S. industries. It estimates the next trading day's 95th-percentile loss, tracks when losses breach the forecast, and lets an analyst replay any evaluated day down to its industry contributions and input dates.
 
-![March 16, 2020 loss attribution across ten industries](docs/march-16-attribution.png)
-
 ## Run the demo
 
 Create a Python 3.12 environment, install the dependencies, and build the dashboard with an included synthetic data generator. The app prints its local URL when ready.
@@ -21,7 +19,7 @@ python -m pip install -r requirements.txt
 python -m tailrisk demo
 ```
 
-The demo build needs no data download or API key. It runs dbt, fits the models, and launches Streamlit. Open **Forecasts & stress**, compare validation with the holdout, then open **Day detail** to inspect March 16, 2020. In the synthetic demo, that date contains an artificial market shock.
+The demo build needs no market-data download or API key. It runs dbt, fits the models, and launches Streamlit. Open **Model comparison** to compare validation with the holdout, then open **Daily replay** to inspect March 16, 2020. In the synthetic demo, that date contains an artificial market shock.
 
 To work with the actual historical data, run the following.
 
@@ -31,6 +29,19 @@ python -m tailrisk serve
 ```
 
 Use `--zip PATH` with the build command if you already have the industry returns archive. The build exports a machine-readable report to `data/backtest.json`. The synthetic demo writes to `data/demo`. Use `--no-serve` to build demo artifacts for CI. See the [historical results](docs/results.md) for the source checksum and evaluation.
+
+## Explore the dashboard
+
+| View | What you can inspect |
+| --- | --- |
+| **Portfolio** | Cumulative return, drawdown, daily volatility, and return distributions for a selected window. |
+| **Model comparison** | Observed losses, forecast thresholds, breach markers, and score tables for validation, holdout, and stress periods. |
+| **Daily replay** | Actual loss versus the selected forecast, ranked industry contributions, and a risk brief backed by the day's metrics. |
+| **Data quality** | The active source snapshot, changes across versions, warehouse checks, and model-run lineage. |
+
+The redesigned Daily replay chart below uses the historical March 16, 2020 snapshot. Consumer durables contributed the most to the **11.535%** portfolio loss.
+
+![Daily replay chart ranking the ten industries by their contribution to portfolio loss on March 16, 2020](docs/march-16-attribution.png)
 
 ## Architecture
 

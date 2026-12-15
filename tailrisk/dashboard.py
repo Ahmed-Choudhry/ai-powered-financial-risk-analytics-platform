@@ -14,9 +14,14 @@ MODEL_NAMES = {
     "gradient_boosting": "Gradient boosting",
 }
 MODEL_COLORS = {
-    "historical": "#93ACE1",
-    "volatility_adjusted": "#5EE2BD",
-    "gradient_boosting": "#BDD20A",
+    "historical": "#626B68",
+    "volatility_adjusted": "#187058",
+    "gradient_boosting": "#665182",
+}
+MODEL_DASHES = {
+    "historical": "dash",
+    "volatility_adjusted": "solid",
+    "gradient_boosting": "dashdot",
 }
 INDUSTRY_NAMES = {
     "NoDur": "Consumer nondurables",
@@ -37,30 +42,15 @@ PERIOD_NAMES = {
     "stress_2022": "Stress replay · 2022",
 }
 PALETTE = {
-    "panel": "#111C2C",
-    "grid": "#24344A",
-    "line": "#5EE2BD",
-    "muted": "#A9B8CD",
-    "text": "#EBF1FA",
-    "loss": "#FF987D",
+    "paper": "#F8F7F2",
+    "grid": "#DDDCD2",
+    "line": "#245644",
+    "muted": "#515D54",
+    "text": "#202B25",
+    "loss": "#AA4D3A",
 }
 CHART_CONFIG = {"displaylogo": False, "responsive": True, "scrollZoom": False}
-
-STYLES = """
-<style>
-.block-container {max-width: 86rem; padding-top: 3.2rem; padding-bottom: 3rem;}
-.st-key-page-header {border-bottom: 1px solid #283951; padding-bottom: .65rem; margin-bottom: .7rem;}
-.st-key-page-header h1 {font-size: clamp(2rem, 5vw, 3.7rem); line-height: 1.05; letter-spacing: -.065em;}
-.st-key-page-header [data-testid="stCaptionContainer"] p {color: #9AC9BF; font-weight: 600;}
-div[data-baseweb="tab-list"] {gap: clamp(.2rem, 1.6vw, 1.5rem); overflow-x: auto;}
-button[data-baseweb="tab"] {white-space: nowrap;}
-[data-testid="stMetric"] {background: #111C2C; border-color: #283951; border-radius: .75rem;}
-[data-testid="stMetricLabel"] {color: #A9B8CD;}
-[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; letter-spacing: -.04em;}
-[data-testid="stMetricValue"] > div {overflow: visible; white-space: normal;}
-[data-testid="stPlotlyChart"] {border: 1px solid #283951; border-radius: .75rem; overflow: hidden;}
-</style>
-"""
+STYLES = Path(__file__).with_name("dashboard.css")
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -147,14 +137,17 @@ def read_dashboard(db_path: str, db_version: int) -> dict:
 def chart_theme(fig: go.Figure, *, height: int = 320, y_title: str | None = None) -> go.Figure:
     fig.update_layout(
         height=height,
-        margin={"t": 28, "b": 24, "l": 18, "r": 20},
-        paper_bgcolor=PALETTE["panel"],
-        plot_bgcolor=PALETTE["panel"],
-        font={"family": "Inter, Arial, sans-serif", "size": 13, "color": PALETTE["muted"]},
-        hoverlabel={"bgcolor": "#172437", "font_color": PALETTE["text"]},
-        legend={"orientation": "h", "x": 0, "y": -0.17, "yanchor": "top"},
-        xaxis={"gridcolor": PALETTE["grid"], "zeroline": False, "title": None},
-        yaxis={"gridcolor": PALETTE["grid"], "zeroline": False, "title": y_title},
+        margin={"t": 12, "b": 35, "l": 8, "r": 18},
+        paper_bgcolor=PALETTE["paper"],
+        plot_bgcolor=PALETTE["paper"],
+        font={"family": "Arial, sans-serif", "size": 12, "color": PALETTE["muted"]},
+        hoverlabel={"bgcolor": PALETTE["paper"], "bordercolor": PALETTE["grid"],
+                    "font_color": PALETTE["text"]},
+        legend={"orientation": "h", "x": 0, "y": 1.025, "yanchor": "bottom"},
+        xaxis={"showgrid": False, "showline": True, "linecolor": PALETTE["grid"],
+               "zeroline": False, "automargin": True},
+        yaxis={"gridcolor": PALETTE["grid"], "zeroline": False, "automargin": True,
+               "title": y_title},
     )
     return fig
 
@@ -197,46 +190,46 @@ def show_overview(data: dict) -> None:
         "Last 756 trading days": 756,
         "Full feature history": len(history),
     }
-    controls, _ = st.columns([1, 2], vertical_alignment="bottom")
+    title, controls = st.columns([2.6, 1], vertical_alignment="bottom", gap="large")
+    with title:
+        st.header("Portfolio performance", anchor=False)
+        st.caption("Ten equally weighted U.S. industries, rebalanced daily. Transaction costs excluded.")
     with controls:
-        window = st.selectbox("Overview window", range_options, key="overview-window")
+        window = st.selectbox("Portfolio window", range_options, key="overview-window")
     shown = history.tail(range_options[window]).copy()
     shown["relative_return"] = 100 * (shown["value"] / shown.iloc[0]["value"] - 1)
     last = shown.iloc[-1]
-    kpis = st.columns(4)
-    kpis[0].metric("Portfolio return", f"{last['relative_return']:+.1f}%", border=True)
-    kpis[1].metric(
-        "Worst drawdown", f"{shown['drawdown'].min():.1f}%", border=True,
-        help="Worst decline from a prior peak in the full feature history, observed in this window.",
-    )
-    kpis[2].metric(
-        "21-day volatility", f"{last['vol_21']:.2f}%", border=True,
-        help="Standard deviation of daily returns through the prior trading day.",
-    )
-    kpis[3].metric("Latest daily loss", f"{last['actual_loss']:+.2f}%", border=True)
-    st.caption(f"{date_label(shown['target_date'].iloc[0])} to {date_label(last['target_date'])} · "
-               "Daily rebalancing to ten equal industry weights · Transaction costs excluded")
-
-    trend, drawdown = st.columns([1.45, 1])
+    trend, summary = st.columns([3.05, 1], gap="large")
     with trend:
-        st.subheader("Growth since window start")
+        st.subheader("Cumulative return", anchor=False)
+        st.caption(f"{date_label(shown['target_date'].iloc[0])} to {date_label(last['target_date'])}")
         fig = go.Figure(go.Scatter(
             x=shown["target_date"], y=shown["relative_return"], mode="lines",
             line={"width": 2.2, "color": PALETTE["line"]},
-            fill="tozeroy", fillcolor="rgba(94,226,189,.09)",
+            fill="tozeroy", fillcolor="rgba(36,86,68,.10)",
             hovertemplate="%{x|%d %b %Y}<br>%{y:+.2f}%<extra></extra>",
         ))
-        chart_theme(fig).update_yaxes(ticksuffix="%")
+        chart_theme(fig, height=368).update_yaxes(ticksuffix="%", zeroline=True,
+                                                 zerolinecolor=PALETTE["grid"])
         plot(fig, "portfolio-return")
-    with drawdown:
-        st.subheader("Drawdown")
+    with summary, st.container(key="portfolio-summary"):
+        st.subheader("Portfolio at a glance", anchor=False)
+        st.metric("Return in window", f"{last['relative_return']:+.1f}%")
+        st.metric("Worst drawdown", f"{shown['drawdown'].min():.1f}%",
+                  help="Worst decline from a prior peak in the full feature history, observed in this window.")
+        st.metric("21-day volatility", f"{last['vol_21']:.2f}%",
+                  help="Standard deviation of daily returns through the prior trading day.")
+        st.metric("Latest daily return", f"{-last['actual_loss']:+.2f}%")
+
+    with st.container(key="drawdown-section"):
+        st.subheader("Drawdown from the running peak", anchor=False)
         fig = go.Figure(go.Scatter(
             x=shown["target_date"], y=shown["drawdown"], mode="lines",
             line={"width": 1.9, "color": PALETTE["loss"]},
-            fill="tozeroy", fillcolor="rgba(255,152,125,.16)",
+            fill="tozeroy", fillcolor="rgba(170,77,58,.12)",
             hovertemplate="%{x|%d %b %Y}<br>%{y:.2f}%<extra></extra>",
         ))
-        chart_theme(fig).update_yaxes(ticksuffix="%")
+        chart_theme(fig, height=223).update_yaxes(ticksuffix="%")
         plot(fig, "portfolio-drawdown")
 
     with st.expander("Return distribution and industry correlations"):
@@ -244,15 +237,16 @@ def show_overview(data: dict) -> None:
         tail = losses[losses >= losses.quantile(0.95)]
         volatility = losses.std()
         sharpe = -losses.mean() / volatility * (252 ** 0.5) if volatility > 0 else float("nan")
-        tail_column, sharpe_column = st.columns(2)
-        tail_column.metric(
-            "Historical expected shortfall (95%)", f"{tail.mean():.2f}%", border=True,
-            help="Mean observed loss at or above the 95th-percentile loss in the selected window.",
-        )
-        sharpe_column.metric(
-            "Annualized Sharpe ratio", f"{sharpe:.2f}" if pd.notna(sharpe) else "—", border=True,
-            help="Mean daily return divided by its sample standard deviation, scaled by √252. Risk-free rate is zero.",
-        )
+        with st.container(key="distribution-metrics"):
+            tail_column, sharpe_column = st.columns(2)
+            tail_column.metric(
+                "Historical expected shortfall (95%)", f"{tail.mean():.2f}%",
+                help="Mean observed loss at or above the 95th-percentile loss in the selected window.",
+            )
+            sharpe_column.metric(
+                "Annualized Sharpe ratio", f"{sharpe:.2f}" if pd.notna(sharpe) else "—",
+                help="Mean daily return divided by its sample standard deviation, scaled by √252. Risk-free rate is zero.",
+            )
         left, right = st.columns(2)
         with left:
             fig = go.Figure(go.Histogram(
@@ -271,7 +265,7 @@ def show_overview(data: dict) -> None:
                 correlation = industry_returns.corr()
                 fig = go.Figure(go.Heatmap(
                     z=correlation, x=correlation.columns, y=correlation.columns,
-                    zmin=-1, zmax=1, colorscale=[[0, "#FF987D"], [0.5, "#15263D"], [1, "#5EE2BD"]],
+                    zmin=-1, zmax=1, colorscale=[[0, "#AA4D3A"], [0.5, "#F8F7F2"], [1, "#245644"]],
                     hovertemplate="%{x} and %{y}<br>Pearson r = %{z:.2f}<extra></extra>",
                     colorbar={"len": 0.8, "thickness": 10},
                 ))
@@ -281,17 +275,29 @@ def show_overview(data: dict) -> None:
 
 def model_metrics(block: pd.DataFrame) -> None:
     results = block.set_index("model")
-    for column, model in zip(st.columns(3), MODEL_NAMES):
+    lowest_score = results["mean_pinball_loss"].min()
+    rows = []
+    for model, label in MODEL_NAMES.items():
         if model not in results.index:
             continue
         row = results.loc[model]
-        with column:
-            st.metric(
-                MODEL_NAMES[model], f"{row['mean_pinball_loss']:.4f}", border=True,
-                help="Mean pinball loss in percentage points. Lower scores indicate better forecasts.",
-            )
-            st.caption(f"{row['breach_rate']:.1%} breached · {int(row['n_breaches'])} of "
-                       f"{int(row['n_predictions']):,} trading days")
+        score = row["mean_pinball_loss"]
+        score_class = "best-score" if score == lowest_score else ""
+        rows.append(
+            f'<tr><th scope="row"><span class="score-swatch" aria-hidden="true" '
+            f'style="--series-color:{MODEL_COLORS[model]}"></span>{label}</th>'
+            f'<td class="{score_class}">{score:.4f}</td>'
+            f'<td>{row["breach_rate"]:.2%}</td>'
+            f'<td>{int(row["n_breaches"]):,} / {int(row["n_predictions"]):,}</td></tr>'
+        )
+    st.subheader("Scores for the selected period", anchor=False)
+    st.html(
+        '<div class="score-wrapper"><table class="score-sheet" aria-label="Model scores">'
+        '<thead><tr><th scope="col">Model</th><th scope="col">Pinball loss</th>'
+        '<th scope="col">Breach rate</th><th scope="col">Days breached</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table></div>'
+    )
+    st.caption("Lower pinball loss is better. A well-calibrated 95% VaR is breached on about 5% of days over time.")
 
 
 def forecast_figure(rows: pd.DataFrame, marked_model: str) -> go.Figure:
@@ -299,25 +305,27 @@ def forecast_figure(rows: pd.DataFrame, marked_model: str) -> go.Figure:
     realized = rows[rows["model"].eq(marked_model)]
     fig.add_trace(go.Scatter(
         x=realized["target_date"], y=realized["actual_loss"], mode="lines",
-        line={"color": "#F1F4FE", "width": 2}, name="Actual loss",
+        line={"color": PALETTE["text"], "width": 2.3}, name="Actual loss",
         hovertemplate="%{y:+.2f}%<extra>Actual</extra>",
     ))
     for model, label in MODEL_NAMES.items():
         values = rows[rows["model"].eq(model)]
         fig.add_trace(go.Scatter(
             x=values["target_date"], y=values["forecast_loss"], mode="lines",
-            line={"color": MODEL_COLORS[model], "width": 1.7}, name=label,
+            line={"color": MODEL_COLORS[model], "width": 2.25 if model == marked_model else 1.45,
+                  "dash": MODEL_DASHES[model]},
+            name=label,
             hovertemplate=f"%{{y:.2f}}%<extra>{label}</extra>",
         ))
     breaches = realized[realized["breach"].astype(bool)]
     fig.add_trace(go.Scatter(
         x=breaches["target_date"], y=breaches["actual_loss"], mode="markers",
-        marker={"color": PALETTE["loss"], "size": 9, "symbol": "diamond"},
+        marker={"color": PALETTE["loss"], "size": 8, "symbol": "diamond"},
         name=f"{MODEL_NAMES[marked_model]} breach",
         hovertemplate="%{y:+.2f}%<extra>Breach</extra>",
     ))
-    chart_theme(fig, height=390, y_title="Daily portfolio loss (%)").update_layout(hovermode="x unified")
-    fig.update_yaxes(ticksuffix="%")
+    chart_theme(fig, height=374).update_layout(hovermode="x unified", margin_t=62)
+    fig.update_yaxes(ticksuffix="%", zeroline=True, zerolinecolor=PALETTE["grid"])
     return fig
 
 
@@ -328,7 +336,8 @@ def show_models(data: dict) -> None:
         readiness()
         return
 
-    st.subheader("Forecasts versus actual losses")
+    st.header("Forecasts versus actual losses", anchor=False)
+    st.caption("Compare next-day 95% value-at-risk (VaR) thresholds with observed portfolio losses.")
     controls = st.columns(2)
     periods = [period for period in PERIOD_NAMES if period in metrics["period"].values]
     if not periods:
@@ -342,12 +351,10 @@ def show_models(data: dict) -> None:
         marked_model = st.selectbox("Highlight breaches for", list(MODEL_NAMES), index=1,
                                     format_func=MODEL_NAMES.get, key="forecast-breach-model")
     block = metrics[metrics["period"].eq(period)]
-    model_metrics(block)
     first, last = block.iloc[0][["start_date", "end_date"]]
     rows = forecasts[forecasts["target_date"].between(first, last)]
     plot(forecast_figure(rows, marked_model), "forecast-comparison")
-    st.caption("A breach occurs when the actual loss exceeds the one-day 95% Value at Risk "
-               "(VaR). Over long periods, a calibrated estimate should be breached about 5% of the time.")
+    model_metrics(block)
 
     with st.expander("Breach runs and rolling calibration"):
         details = block[["model", "n_breaches", "breach_rate", "max_breach_gap", "longest_breach_streak"]].copy()
@@ -392,7 +399,8 @@ def industry_figure(block: pd.DataFrame) -> go.Figure:
         marker_color=[PALETTE["loss"] if x > 0 else PALETTE["line"] for x in ordered["loss_contribution"]],
         hovertemplate="%{y}<br>%{x:+.3f} pp<extra></extra>",
     ))
-    chart_theme(fig, height=368).update_xaxes(title="Weighted loss contribution (percentage points)",
+    chart_theme(fig, height=345).update_xaxes(title="Contribution to loss (percentage points)",
+                                              showgrid=True, gridcolor=PALETTE["grid"],
                                               zeroline=True, zerolinecolor=PALETTE["muted"])
     fig.update_xaxes(automargin=True, title_standoff=10)
     fig.update_layout(margin_b=56)
@@ -406,7 +414,7 @@ def show_day(data: dict) -> None:
         readiness()
         return
 
-    st.subheader("Trading-day replay")
+    st.header("Trading-day replay", anchor=False)
     dates = sorted(forecasts["target_date"].unique(), reverse=True)
     default_day = pd.Timestamp("2020-03-16")
     if default_day not in dates:
@@ -422,22 +430,25 @@ def show_day(data: dict) -> None:
     day = forecasts[forecasts["target_date"].eq(target)]
     row = day[day["model"].eq(model)].iloc[0]
     actual, forecast = float(row["actual_loss"]), float(row["forecast_loss"])
-    kpis = st.columns(3)
-    kpis[0].metric("Actual loss", f"{actual:+.3f}%", border=True)
-    kpis[1].metric("Forecast threshold", f"{forecast:.3f}%", border=True)
-    kpis[2].metric("Actual less forecast", f"{actual - forecast:+.3f} pp", border=True)
+    with st.container(key="replay-metrics"):
+        kpis = st.columns(3, gap="medium")
+        kpis[0].metric("Actual loss", f"{actual:+.3f}%")
+        kpis[1].metric("Forecast threshold", f"{forecast:.3f}%")
+        gap = actual - forecast
+        gap_label = "Breach by" if gap > 0 else "Below forecast by" if gap < 0 else "Forecast gap"
+        kpis[2].metric(gap_label, f"{abs(gap):.3f} pp")
 
     block = contributions[contributions["trading_date"].eq(target)]
     if block.empty:
         st.info("Industry contributions are unavailable for this trading day.")
         return
-    breakdown, brief = st.columns([1.35, 1])
+    breakdown, brief = st.columns([1.75, 1], gap="large")
     with breakdown:
-        st.subheader("Industry contribution to loss")
+        st.subheader("Industry contribution to loss", anchor=False)
         plot(industry_figure(block), "loss-contributions")
         st.caption(f"The ten weighted contributions sum to {block['loss_contribution'].sum():+.3f} percentage points.")
     with brief:
-        st.subheader("Risk brief")
+        st.subheader("Risk brief", anchor=False)
         features = data["features"]
         prior_volatility = features.loc[features["target_date"].eq(target), "vol_21"]
         facts = {
@@ -450,13 +461,14 @@ def show_day(data: dict) -> None:
         if not prior_volatility.empty and pd.notna(prior_volatility.iloc[0]):
             facts["vol_21"] = float(prior_volatility.iloc[0])
         brief_key = (str(row["run_id"]), facts["target_date"], model)
-        if st.button("Generate AI brief", type="primary", key="ai-brief-button"):
+        brief_body = st.container(key="brief-body")
+        if st.button("Generate AI brief", key="ai-brief-button"):
             with st.spinner("Selecting facts for this trading day…"):
                 response = generate_brief(facts, use_ai=True)
                 st.session_state["ai_brief"] = (brief_key, response)
         cached = st.session_state.get("ai_brief")
         response = cached[1] if cached and cached[0] == brief_key else generate_brief(facts)
-        with st.container(border=True):
+        with brief_body:
             st.caption("AI-selected facts" if response["mode"] == "ai" else "Fact-based summary")
             st.write(response["text"])
             if response.get("error") and cached and cached[0] == brief_key:
@@ -478,17 +490,20 @@ def show_day(data: dict) -> None:
 
 
 def show_pipeline(data: dict) -> None:
-    st.subheader("Data lineage and quality")
+    st.header("Data lineage and quality", anchor=False)
     snapshot = data["snapshot"]
     transformed = data["warehouse_time"]
     runs = data["runs"]
     run = None if runs.empty else runs.iloc[0]
-    stats = st.columns(3)
-    stats[0].metric("Rows accepted", f"{int(snapshot['row_count']):,}", border=True)
-    stats[1].metric("Days rejected", f"{int(snapshot['rejected_days']):,}", border=True)
-    stats[2].metric("Days revised", f"{int(snapshot['revised_days']):,}", border=True)
-    with st.container(border=True):
-        st.write("**Active source snapshot**")
+    with st.container(key="lineage-metrics"):
+        stats = st.columns(3)
+        stats[0].metric("Rows accepted", f"{int(snapshot['row_count']):,}")
+        stats[1].metric("Days rejected", f"{int(snapshot['rejected_days']):,}")
+        stats[2].metric("Days revised", f"{int(snapshot['revised_days']):,}")
+    with st.container(key="lineage-details"):
+        source, processing = st.columns(2, gap="large")
+    with source:
+        st.subheader("Active source snapshot", anchor=False)
         st.write(f"{date_label(snapshot['first_date'])} to {date_label(snapshot['last_date'])}")
         st.caption(f"Retrieved {time_label(snapshot['retrieved_at'])} · "
                    f"{int(snapshot['added_days']):,} added dates · {int(snapshot['removed_days']):,} removed dates")
@@ -498,8 +513,8 @@ def show_pipeline(data: dict) -> None:
             st.link_button("Open source archive", url)
         else:
             st.caption(url)
-    with st.container(border=True):
-        st.write("**Warehouse and model runs**")
+    with processing:
+        st.subheader("Warehouse and model runs", anchor=False)
         if transformed is not None:
             st.write(f"Warehouse checks passed on {time_label(transformed)}.")
         else:
@@ -528,8 +543,8 @@ def show_pipeline(data: dict) -> None:
 
 
 def render(db_path: Path) -> None:
-    st.set_page_config(page_title="TailRisk | Portfolio monitor", page_icon="📉", layout="wide")
-    st.markdown(STYLES, unsafe_allow_html=True)
+    st.set_page_config(page_title="TailRisk Lab · Portfolio risk", layout="wide")
+    st.html(STYLES)
 
     data = {}
     db_error = False
@@ -538,15 +553,20 @@ def render(db_path: Path) -> None:
             data = read_dashboard(str(db_path.resolve()), db_path.stat().st_mtime_ns)
         except (duckdb.Error, OSError):
             db_error = True
-    with st.container(key="page-header"):
-        st.caption("TAILRISK / PORTFOLIO MONITOR")
-        st.title("Portfolio risk")
-        if data:
-            snapshot = data["snapshot"]
-            source = "Synthetic demo" if snapshot["source_url"].startswith("synthetic://") else "Historical replay"
-            st.write(f"{source} · 10 U.S. industries · Data through {date_label(snapshot['last_date'])}")
-        else:
-            st.write("Compare one-day downside forecasts across ten U.S. industries.")
+    snapshot_note = ""
+    if data:
+        snapshot = data["snapshot"]
+        source = "Synthetic demo" if snapshot["source_url"].startswith("synthetic://") else "Historical replay"
+        snapshot_note = (
+            '<div class="masthead-source">'
+            f'<p class="source-label">{source}</p>'
+            f'<p class="source-date">Data through {date_label(snapshot["last_date"])}</p></div>'
+        )
+    st.html(
+        '<header class="risk-masthead"><div><h1>TailRisk Lab</h1>'
+        '<p class="masthead-description">Portfolio risk research for ten U.S. industries</p></div>'
+        f'{snapshot_note}</header>'
+    )
     if db_error:
         st.error("The DuckDB database could not be read. If a refresh is in progress, reload when it finishes.")
         return
@@ -554,7 +574,7 @@ def render(db_path: Path) -> None:
         readiness()
         return
 
-    overview, models, day, pipeline = st.tabs(["Overview", "Forecasts & stress", "Day detail", "Pipeline health"])
+    overview, models, day, pipeline = st.tabs(["Portfolio", "Model comparison", "Daily replay", "Data quality"])
     with overview:
         show_overview(data)
     with models:
