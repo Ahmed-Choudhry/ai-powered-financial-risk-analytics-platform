@@ -1,10 +1,10 @@
 # AI-Powered Financial Risk Analytics Platform
 
-[![Tests and offline demo](https://github.com/Ahmed-Choudhry/tailrisk-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Choudhry/tailrisk-lab/actions/workflows/ci.yml)
+[![Tests and offline demo](https://github.com/Ahmed-Choudhry/ai-powered-financial-risk-analytics-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Choudhry/ai-powered-financial-risk-analytics-platform/actions/workflows/ci.yml)
 
 A reproducible portfolio risk platform for ten U.S. industries. It combines a tested data pipeline, machine-learning forecasts of next-day downside risk, and Gemini-assisted briefs. The dashboard tracks forecast breaches and lets you replay any evaluated day down to its industry contributions and input dates.
 
-[**Open the live demo**](https://tailrisk-lab.streamlit.app/)
+[**Open the live demo**](https://ai-powered-financial-risk-analytics-platform.streamlit.app/)
 
 The public demo uses synthetic returns and makes no requests to an AI provider. In **Daily replay**, choose a date under **Gemini examples** to see a saved brief. The free host may go to sleep between visits. If prompted, wake the app to load the dashboard.
 
@@ -98,8 +98,8 @@ python scripts/smoke_dashboard.py
 GitHub Actions runs these checks using synthetic data. The **Historical backtest** workflow can also be triggered manually to fetch the current source and export a fresh aggregate report. An optional container runs the same demo.
 
 ```console
-docker build -t tailrisk-lab .
-docker run --rm -p 127.0.0.1:8501:8501 tailrisk-lab
+docker build -t ai-powered-financial-risk-analytics-platform .
+docker run --rm -p 127.0.0.1:8501:8501 ai-powered-financial-risk-analytics-platform
 ```
 
 ## Data and limitations
