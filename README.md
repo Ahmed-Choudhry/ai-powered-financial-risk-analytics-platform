@@ -1,0 +1,88 @@
+# TailRisk Lab
+
+[![Tests and offline demo](https://github.com/Ahmed-Choudhry/tailrisk-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Choudhry/tailrisk-lab/actions/workflows/ci.yml)
+
+A reproducible portfolio risk pipeline for ten U.S. industries. It estimates the next trading day's 95th-percentile loss, tracks when losses breach the forecast, and lets an analyst replay any evaluated day down to its industry contributions and input dates.
+
+## Run the demo
+
+Create a Python 3.12 environment, install the dependencies, and build the dashboard with an included synthetic data generator. The app prints its local URL when ready.
+
+```console
+python -m venv .venv
+```
+
+Activate the environment using `.\.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash, then run the following.
+
+```console
+python -m pip install -r requirements.txt
+python -m tailrisk demo
+```
+
+The demo build needs no data download or API key. It runs dbt, fits the models, and launches Streamlit. Open **Forecasts & stress**, compare validation with the holdout, then open **Day detail** to inspect March 16, 2020. In the synthetic demo, that date contains an artificial market shock.
+
+To work with the actual historical data, run the following.
+
+```console
+python -m tailrisk build
+python -m tailrisk serve
+```
+
+Use `--zip PATH` with the build command if you already have the industry returns archive. The build exports a machine-readable report to `data/backtest.json`. The synthetic demo writes to `data/demo`. Use `--no-serve` to build demo artifacts for CI. See the [historical results](docs/results.md) for the source checksum and evaluation.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Source[Industry returns ZIP] --> Ingest[Python ingestion]
+    Ingest --> Raw[Versioned ZIP and Parquet]
+    Ingest --> Warehouse[DuckDB snapshot catalog]
+    Warehouse --> Models[dbt portfolio and feature models]
+    Models --> Backtest[Walk-forward forecasting]
+    Backtest --> UI[Streamlit dashboard]
+    Models --> UI
+    UI --> Brief[Auditable risk brief]
+```
+
+| Layer | Contract |
+| --- | --- |
+| Ingestion | A SHA-256 identifies each snapshot. Duplicate downloads are a no-op. The catalog records added, removed, revised, and rejected dates. |
+| Analytics | dbt builds daily returns, weighted loss contributions, and rolling features in DuckDB. Tests check data grain, forecast chronology, and contribution reconciliation. |
+| Forecasting | A historical percentile, volatility-adjusted percentile, and quantile boosting predict the same dates and loss sign convention. Each stored forecast has a source hash, latest feature date and training cutoff. |
+| Reporting | The dashboard shows portfolio performance, model calibration, stress periods, day detail, and data lineage. The JSON output records the scoring metrics and run configuration. |
+
+## Method
+
+The simulated portfolio holds 10% in each industry at the start of each trading day. Each **industry** series is value-weighted within that industry. Positive loss means the portfolio fell. A forecast made after day t is evaluated against day t+1's loss. A calibrated 95% Value at Risk estimate should be exceeded about 5% of the time.
+
+- **Historical** uses the 95th percentile of the preceding 252 daily losses.
+- **Volatility-adjusted** standardizes those 252 losses by their own preceding 21-session volatility, then rescales their 95th percentile by the current 21-session volatility.
+- **Gradient boosting** predicts the loss quantile from the preceding daily loss, industry dispersion, and 5-, 21-, and 63-session volatility. It refits at the start of each year with earlier observations. [scikit-learn quantile regression](https://scikit-learn.org/stable/auto_examples/ensemble/plot_gradient_boosting_quantile.html)
+
+Model selection uses 2015–2020 mean pinball loss. The 2021–2025 period assesses the locked approach in an expanding-window replay using only earlier observations at each refit. Report breach rates, longest breach streak, and the largest miss next to pinball loss. The two stress windows are March 2020 and calendar 2022. [Pinball loss definition](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.mean_pinball_loss.html)
+
+## Optional AI brief
+
+Set `OPENAI_API_KEY` locally and click **Generate AI brief** on a trading day. The provider selects from structured fact IDs. Python validates the selection, computes and formats the figures, and renders the sentences. The app falls back to the same verified facts if the key is missing, the request fails, or the selection is invalid. Set `TAILRISK_OPENAI_MODEL` to use a different compatible model. [OpenAI Structured Outputs](https://platform.openai.com/docs/guides/structured-outputs)
+
+## Tests and packaging
+
+```console
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+python -m tailrisk demo --no-serve
+python scripts/smoke_dashboard.py
+```
+
+GitHub Actions runs these checks using synthetic data. An optional container runs the same demo.
+
+```console
+docker build -t tailrisk-lab .
+docker run --rm -p 127.0.0.1:8501:8501 tailrisk-lab
+```
+
+## Data and limitations
+
+The historical source is the Kenneth R. French Data Library's daily 10 Industry Portfolios archive. Downloaded returns and local warehouse files are excluded from version control. The synthetic dataset generator is included for repeatable offline demos and tests. [Source and construction notes](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library/det_10_ind_port.html)
+
+The historical replay uses a single archive vintage. Publications lag the trading dates and source revisions may change old observations. The simulated portfolio assumes daily rebalancing without costs. Stress windows have limited samples, and the results describe this retrospective portfolio and evaluation period.

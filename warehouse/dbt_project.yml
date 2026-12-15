@@ -1,0 +1,9 @@
+name: tailrisk
+version: '1.0'
+config-version: 2
+profile: tailrisk
+model-paths: [models]
+test-paths: [tests]
+models:
+  tailrisk:
+    +materialized: table

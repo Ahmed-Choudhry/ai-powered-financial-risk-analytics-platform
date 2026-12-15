@@ -1,0 +1,46 @@
+version: 2
+
+sources:
+  - name: market_data
+    schema: main
+    tables:
+      - name: raw_industry_returns
+        description: Complete daily observations from immutable source snapshots.
+      - name: active_snapshot
+        description: The last newly registered source snapshot.
+
+models:
+  - name: stg_industry_returns
+    description: Published daily value-weighted returns, expressed in percentage points.
+    columns:
+      - name: source_sha256
+        data_tests: [not_null]
+      - name: trading_date
+        data_tests: [not_null]
+      - name: industry
+        data_tests: [not_null]
+      - name: return_pct
+        data_tests: [not_null]
+  - name: fct_contributions
+    description: Industry attribution for an illustrative portfolio with equal daily weights.
+    columns:
+      - name: loss_contribution
+        data_tests: [not_null]
+  - name: fct_portfolio_daily
+    description: Daily loss and cross-industry return dispersion starting in 2000.
+    columns:
+      - name: trading_date
+        data_tests: [not_null, unique]
+      - name: actual_loss
+        data_tests: [not_null]
+  - name: mart_features
+    description: Lagged features and two statistical loss thresholds targeting the next available trading observation.
+    columns:
+      - name: target_date
+        data_tests: [not_null, unique]
+      - name: latest_input_date
+        data_tests: [not_null]
+      - name: hist
+        data_tests: [not_null]
+      - name: scaled
+        data_tests: [not_null]

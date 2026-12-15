@@ -1,0 +1,8 @@
+tailrisk:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('TAILRISK_DB') }}"
+      schema: main
+      threads: 1
