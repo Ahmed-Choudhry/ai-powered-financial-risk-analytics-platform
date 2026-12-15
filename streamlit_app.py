@@ -1,4 +1,4 @@
-"""Public Community Cloud demo with synthetic data and local risk briefs."""
+"""Public Community Cloud demo with synthetic data and recorded Gemini examples."""
 
 import logging
 from pathlib import Path
@@ -8,6 +8,7 @@ import streamlit as st
 
 from tailrisk.build import build_demo, source_revision
 from tailrisk.dashboard import configure_page, render
+from tailrisk.gemini_demo import load_examples
 
 
 @st.cache_resource(show_spinner="Building the sample portfolio and backtest…")
@@ -30,4 +31,10 @@ except Exception:
     st.error("The demo could not prepare its sample data. Please try reloading.")
     st.stop()
 
-render(database_path, enable_ai=False)
+try:
+    demo_briefs = load_examples()
+except (OSError, ValueError):
+    logging.getLogger(__name__).exception("Could not load recorded Gemini examples")
+    demo_briefs = None
+
+render(database_path, enable_ai=False, demo_briefs=demo_briefs)

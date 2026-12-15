@@ -5,10 +5,14 @@ import math
 import os
 from collections.abc import Mapping
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
+import httpx
 from pydantic import BaseModel, ConfigDict
-from typing import Literal
+
+GEMINI_MODEL = "gemini-3.1-flash-lite"
+GEMINI_KEY_ENV = "TAILRISK_GEMINI_FREE_TIER_KEY"
+GEMINI_ENDPOINT = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
 
 INDUSTRY_LABELS = {
     "NoDur": "Consumer nondurables", "Durbl": "Consumer durables",
@@ -86,32 +90,59 @@ def _fact_sentences(facts: Mapping[str, Any]) -> tuple[dict[str, str], dict]:
     return sentences, payload
 
 
-def _ai_selection(facts: dict, approved_ids: list[str]) -> BriefSelection:
-    from openai import OpenAI
+def gemini_key() -> str:
+    # Use only a key configured specifically for TailRisk's unbilled project.
+    return os.environ.get(GEMINI_KEY_ENV, "").strip()
 
-    with OpenAI(timeout=15, max_retries=0) as client:
-        response = client.responses.parse(
-            model=os.environ.get("TAILRISK_OPENAI_MODEL", "gpt-4.1-mini"),
-            input=[
-                {"role": "system", "content": (
-                    "Choose two approved sentence IDs for a portfolio analyst."
-                    " Use threshold first. Choose attribution if a breach occurred and it"
-                    " is available. Otherwise choose a useful available second fact."
-                    " Return only the requested structured selection."
-                )},
-                {"role": "user", "content": json.dumps(
-                    {"facts": facts, "approved_ids": approved_ids}, allow_nan=False
-                )},
-            ],
-            text_format=BriefSelection,
-            store=False,
+
+def _ai_selection(api_key: str, facts: dict, approved_ids: list[str]) -> BriefSelection:
+    prompt = (
+        "Choose two approved sentence IDs for a portfolio analyst. "
+        "Use threshold first. Choose attribution for a breach if available. "
+        "Otherwise choose a useful available second fact. Return only the structured selection.\n"
+        + json.dumps({"facts": facts}, allow_nan=False)
+    )
+    schema = {
+        "type": "object",
+        "properties": {
+            "first": {"type": "string", "enum": ["threshold"]},
+            "second": {"type": "string", "enum": [value for value in approved_ids if value != "threshold"]},
+        },
+        "required": ["first", "second"],
+    }
+    with httpx.Client(timeout=10, follow_redirects=False) as client:
+        response = client.post(
+            GEMINI_ENDPOINT,
+            headers={"x-goog-api-key": api_key},
+            json={
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "responseMimeType": "application/json",
+                    "responseJsonSchema": schema,
+                    "maxOutputTokens": 256,
+                },
+            },
         )
-    if response.output_parsed is None:
-        raise ValueError("The provider returned no selection.")
-    return response.output_parsed
+        response.raise_for_status()
+        candidate = response.json()["candidates"][0]
+    if candidate.get("finishReason") != "STOP":
+        raise ValueError("Gemini did not complete the fact selection.")
+    parts = candidate["content"]["parts"]
+    selection = "".join(part.get("text", "") for part in parts if not part.get("thought"))
+    return BriefSelection.model_validate_json(selection)
 
 
-def generate_brief(facts: dict, *, use_ai: bool = False) -> dict:
+def _approved_selection(selection: BriefSelection, sentences: dict[str, str]) -> list[str]:
+    if selection.first != "threshold" or selection.second not in sentences or (
+        selection.second == selection.first
+    ):
+        raise ValueError("The selected facts are unavailable or repeated.")
+    return [selection.first, selection.second]
+
+
+def generate_brief(
+    facts: dict, *, use_ai: bool = False, example_selection: BriefSelection | None = None,
+) -> dict:
     """Return text, provenance, and whether the optional provider chose the scope."""
     try:
         sentences, payload = _fact_sentences(facts)
@@ -122,21 +153,24 @@ def generate_brief(facts: dict, *, use_ai: bool = False) -> dict:
     ids = ["threshold", second]
     mode = "fallback"
     error = None
-    if use_ai:
-        if not os.environ.get("OPENAI_API_KEY"):
+    if example_selection is not None:
+        try:
+            ids = _approved_selection(example_selection, sentences)
+            mode = "example"
+        except ValueError:
+            error = "invalid_example"
+    elif use_ai:
+        api_key = gemini_key()
+        if not api_key:
             error = "missing_api_key"
         else:
-            from openai import OpenAIError
-
             try:
-                selection = _ai_selection(payload, list(sentences))
-                if selection.first != "threshold" or selection.second not in sentences or (
-                    selection.second == selection.first
-                ):
-                    raise ValueError("The selected facts are unavailable or repeated.")
-                ids = [selection.first, selection.second]
+                selection = _ai_selection(api_key, payload, list(sentences))
+                ids = _approved_selection(selection, sentences)
                 mode = "ai"
-            except (OpenAIError, ValueError):
+            except httpx.HTTPStatusError as failure:
+                error = "quota" if failure.response.status_code == 429 else "provider_or_validation"
+            except (httpx.RequestError, ValueError, KeyError, IndexError, TypeError, AttributeError):
                 error = "provider_or_validation"
     result = {"text": " ".join(sentences[fact_id] for fact_id in ids), "mode": mode,
               "fact_ids": ids, "facts": {fact_id: sentences[fact_id] for fact_id in ids}}

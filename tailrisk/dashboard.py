@@ -6,7 +6,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from tailrisk.brief import generate_brief
+from tailrisk.brief import gemini_key, generate_brief
+from tailrisk.gemini_demo import DemoBriefs
 
 MODEL_NAMES = {
     "historical": "Historical",
@@ -408,7 +409,7 @@ def industry_figure(block: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def show_day(data: dict, *, enable_ai: bool) -> None:
+def show_day(data: dict, *, enable_ai: bool, demo_briefs: DemoBriefs | None) -> None:
     forecasts, contributions = data["forecasts"], data["contributions"]
     if forecasts.empty or contributions.empty:
         readiness()
@@ -462,17 +463,29 @@ def show_day(data: dict, *, enable_ai: bool) -> None:
             facts["vol_21"] = float(prior_volatility.iloc[0])
         brief_key = (str(row["run_id"]), facts["target_date"], model)
         brief_body = st.container(key="brief-body")
-        if enable_ai and st.button("Generate AI brief", key="ai-brief-button"):
-            with st.spinner("Selecting facts for this trading day…"):
+        available = enable_ai and bool(gemini_key())
+        cached = st.session_state.get("ai_brief") if available else None
+        current = cached[1] if cached and cached[0] == brief_key else None
+        if available and st.button(
+            "Generate AI brief", key="ai-brief-button", disabled=bool(current and current["mode"] == "ai")
+        ):
+            with st.spinner("Gemini is selecting facts for this trading day…"):
                 response = generate_brief(facts, use_ai=True)
                 st.session_state["ai_brief"] = (brief_key, response)
-        cached = st.session_state.get("ai_brief") if enable_ai else None
-        response = cached[1] if cached and cached[0] == brief_key else generate_brief(facts)
+                current = response
+        recorded = demo_briefs.for_replay(
+            data["snapshot"]["source_sha256"], facts["target_date"], model
+        ) if demo_briefs is not None else None
+        response = current if current is not None else generate_brief(facts, example_selection=recorded)
         with brief_body:
-            st.caption("AI-selected facts" if response["mode"] == "ai" else "Fact-based summary")
+            labels = {"ai": "Gemini-selected facts", "example": "Gemini example · Generated in advance",
+                      "fallback": "Fact-based summary"}
+            st.caption(labels[response["mode"]])
             st.write(response["text"])
-            if response.get("error") and cached and cached[0] == brief_key:
-                st.caption("The AI brief was unavailable. This summary uses verified metrics.")
+            if current is not None and response.get("error") == "quota":
+                st.caption("Gemini’s request limit was reached. This summary uses verified metrics.")
+            elif current is not None and response.get("error"):
+                st.caption("Gemini was unavailable. This summary uses verified metrics.")
         st.caption(f"Inputs through {date_label(row['latest_input_date'])} · "
                    f"Model training cutoff {date_label(row['training_cutoff'])}")
 
@@ -546,7 +559,7 @@ def configure_page() -> None:
     st.set_page_config(page_title="TailRisk Lab · Portfolio risk", layout="wide")
 
 
-def render(db_path: Path, *, enable_ai: bool = True) -> None:
+def render(db_path: Path, *, enable_ai: bool = True, demo_briefs: DemoBriefs | None = None) -> None:
     st.html(STYLES)
 
     data = {}
@@ -583,6 +596,6 @@ def render(db_path: Path, *, enable_ai: bool = True) -> None:
     with models:
         show_models(data)
     with day:
-        show_day(data, enable_ai=enable_ai)
+        show_day(data, enable_ai=enable_ai, demo_briefs=demo_briefs)
     with pipeline:
         show_pipeline(data)

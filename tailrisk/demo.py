@@ -35,6 +35,8 @@ def write_demo_zip(path: Path, *, seed: int = 20201215) -> Path:
     payload.write("\n")
     path.parent.mkdir(parents=True, exist_ok=True)
     member = ZipInfo("10_Industry_Portfolios_Daily.csv", (2026, 1, 1, 0, 0, 0))
+    # Keep the snapshot hash identical when examples move from Windows to Linux.
+    member.create_system = 3
     member.compress_type = ZIP_STORED
     with ZipFile(path, "w") as archive:
         archive.writestr(member, payload.getvalue())
