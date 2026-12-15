@@ -1,4 +1,4 @@
-"""Read-only views for the TailRisk portfolio monitor."""
+"""Read-only views for the financial risk analytics platform."""
 from pathlib import Path
 
 import duckdb
@@ -52,6 +52,7 @@ PALETTE = {
 }
 CHART_CONFIG = {"displaylogo": False, "responsive": True, "scrollZoom": False}
 STYLES = Path(__file__).with_name("dashboard.css")
+PROJECT_TITLE = "AI-Powered Financial Risk Analytics Platform"
 
 
 @st.cache_data(ttl=30, show_spinner=False)
@@ -573,7 +574,7 @@ def show_pipeline(data: dict) -> None:
 
 
 def configure_page() -> None:
-    st.set_page_config(page_title="TailRisk Lab · Portfolio risk", layout="wide")
+    st.set_page_config(page_title=PROJECT_TITLE, layout="wide")
 
 
 def render(db_path: Path, *, enable_ai: bool = True, demo_briefs: DemoBriefs | None = None) -> None:
@@ -596,8 +597,8 @@ def render(db_path: Path, *, enable_ai: bool = True, demo_briefs: DemoBriefs | N
             f'<p class="source-date">Data through {date_label(snapshot["last_date"])}</p></div>'
         )
     st.html(
-        '<header class="risk-masthead"><div><h1>TailRisk Lab</h1>'
-        '<p class="masthead-description">Portfolio risk research for ten U.S. industries</p></div>'
+        f'<header class="risk-masthead"><div><h1>{PROJECT_TITLE}</h1>'
+        '<p class="masthead-description">Portfolio risk forecasts, stress testing, and Gemini-assisted briefs for ten U.S. industries.</p></div>'
         f'{snapshot_note}</header>'
     )
     if db_error:

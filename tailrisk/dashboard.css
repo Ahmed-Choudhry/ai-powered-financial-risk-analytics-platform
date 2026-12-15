@@ -25,10 +25,12 @@
 
 .risk-masthead h1 {
     color: var(--ink);
-    font: 400 clamp(2.65rem, 5vw, 4.2rem)/1.02 var(--serif);
-    letter-spacing: -.056em;
+    font: 400 clamp(2.25rem, 4.2vw, 3.65rem)/1.04 var(--serif);
+    letter-spacing: -.046em;
     margin: 0;
+    max-inline-size: 25ch;
     padding: 0;
+    text-wrap: balance;
 }
 
 .risk-masthead p { margin: .45rem 0 0; }

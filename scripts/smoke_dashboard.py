@@ -39,7 +39,8 @@ assert [tab.label for tab in app.tabs] == [
     "Portfolio", "Model comparison", "Daily replay", "Data quality"
 ]
 html_blocks = [element.proto.body for element in app.get("html")]
-assert any("TailRisk Lab" in html and "Synthetic demo" in html for html in html_blocks)
+assert any("AI-Powered Financial Risk Analytics Platform" in html and "Synthetic demo" in html
+           for html in html_blocks)
 assert any('aria-label="Model scores"' in html and "Breach rate" in html for html in html_blocks)
 assert any(metric.label == "Return in window" for metric in app.metric)
 assert any(metric.label == "Actual loss" for metric in app.metric)

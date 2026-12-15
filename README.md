@@ -1,8 +1,8 @@
-# TailRisk Lab
+# AI-Powered Financial Risk Analytics Platform
 
 [![Tests and offline demo](https://github.com/Ahmed-Choudhry/tailrisk-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Choudhry/tailrisk-lab/actions/workflows/ci.yml)
 
-A reproducible portfolio risk pipeline for ten U.S. industries. It estimates the next trading day's 95th-percentile loss, tracks when losses breach the forecast, and lets an analyst replay any evaluated day down to its industry contributions and input dates.
+A reproducible portfolio risk platform for ten U.S. industries. It combines a tested data pipeline, machine-learning forecasts of next-day downside risk, and Gemini-assisted briefs. The dashboard tracks forecast breaches and lets you replay any evaluated day down to its industry contributions and input dates.
 
 [**Open the live demo**](https://tailrisk-lab.streamlit.app/)
 
