@@ -1,6 +1,7 @@
 """Exercise the essential dashboard interactions with the generated demo DB."""
 
 import os
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 os.environ.setdefault("TAILRISK_DB", str(ROOT / "data" / "demo" / "tailrisk.duckdb"))
 os.environ.pop("OPENAI_API_KEY", None)
 

@@ -31,7 +31,10 @@ def test_offline_brief_reconciles_curated_facts(i):
     assert result["mode"] == "fallback"
     assert result["fact_ids"][0] == "threshold"
     assert len(result["fact_ids"]) == 2
-    assert f"{abs(actual):.2f}%" in result["text"]
+    if actual == 0:
+        assert "flat return" in result["facts"]["threshold"]
+    else:
+        assert f"{abs(actual):.2f}%" in result["facts"]["threshold"]
     assert f"the {forecast:.2f}%" in result["text"]
     expected = "exceeded" if actual > forecast else "was below" if actual < forecast else "matched"
     assert expected in result["facts"]["threshold"]

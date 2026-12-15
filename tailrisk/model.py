@@ -321,7 +321,7 @@ def run_backtest(
             "SELECT * EXCLUDE (config_json) FROM model_runs WHERE run_id = ?", [run_id]
         )
         run = dict(zip([col[0] for col in run_cursor.description], run_cursor.fetchone()))
-        run["evaluated_at_utc"] = run["evaluated_at_utc"].isoformat()
+        run["evaluated_at_utc"] = run["evaluated_at_utc"].astimezone(timezone.utc).isoformat()
         metrics_cursor = con.execute(
             """
             SELECT * EXCLUDE (run_id)

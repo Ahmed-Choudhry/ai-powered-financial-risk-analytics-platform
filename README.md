@@ -4,6 +4,8 @@
 
 A reproducible portfolio risk pipeline for ten U.S. industries. It estimates the next trading day's 95th-percentile loss, tracks when losses breach the forecast, and lets an analyst replay any evaluated day down to its industry contributions and input dates.
 
+![March 16, 2020 loss attribution across ten industries](docs/march-16-attribution.png)
+
 ## Run the demo
 
 Create a Python 3.12 environment, install the dependencies, and build the dashboard with an included synthetic data generator. The app prints its local URL when ready.
@@ -74,7 +76,7 @@ python -m tailrisk demo --no-serve
 python scripts/smoke_dashboard.py
 ```
 
-GitHub Actions runs these checks using synthetic data. An optional container runs the same demo.
+GitHub Actions runs these checks using synthetic data. The **Historical backtest** workflow can also be triggered manually to fetch the current source and export a fresh aggregate report. An optional container runs the same demo.
 
 ```console
 docker build -t tailrisk-lab .

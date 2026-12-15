@@ -394,6 +394,8 @@ def industry_figure(block: pd.DataFrame) -> go.Figure:
     ))
     chart_theme(fig, height=368).update_xaxes(title="Weighted loss contribution (percentage points)",
                                               zeroline=True, zerolinecolor=PALETTE["muted"])
+    fig.update_xaxes(automargin=True, title_standoff=10)
+    fig.update_layout(margin_b=56)
     fig.update_yaxes(showgrid=False, automargin=True)
     return fig
 
