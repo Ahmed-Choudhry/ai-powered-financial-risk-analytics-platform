@@ -1,0 +1,24 @@
+{
+  "model": "gemini-3.1-flash-lite",
+  "source_sha256": "2b95d05ed12eabfeb3ea405706a62e76bc41f2c330b38d1de72eef2ac507b3b6",
+  "selections": {
+    "2020-03-16": {
+      "volatility_adjusted": {
+        "first": "threshold",
+        "second": "attribution"
+      }
+    },
+    "2022-06-13": {
+      "volatility_adjusted": {
+        "first": "threshold",
+        "second": "gap"
+      }
+    },
+    "2025-04-07": {
+      "volatility_adjusted": {
+        "first": "threshold",
+        "second": "gap"
+      }
+    }
+  }
+}

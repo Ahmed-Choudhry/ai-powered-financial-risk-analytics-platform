@@ -409,6 +409,11 @@ def industry_figure(block: pd.DataFrame) -> go.Figure:
     return fig
 
 
+def _select_replay(day: pd.Timestamp, model: str) -> None:
+    st.session_state["day-target"] = day
+    st.session_state["day-model"] = model
+
+
 def show_day(data: dict, *, enable_ai: bool, demo_briefs: DemoBriefs | None) -> None:
     forecasts, contributions = data["forecasts"], data["contributions"]
     if forecasts.empty or contributions.empty:
@@ -420,6 +425,18 @@ def show_day(data: dict, *, enable_ai: bool, demo_briefs: DemoBriefs | None) -> 
     default_day = pd.Timestamp("2020-03-16")
     if default_day not in dates:
         default_day = forecasts.loc[forecasts["actual_loss"].idxmax(), "target_date"]
+    if demo_briefs is not None and demo_briefs.source_sha256 == data["snapshot"]["source_sha256"]:
+        stored = [
+            (pd.Timestamp(day), model) for day, models in demo_briefs.selections.items()
+            for model in models if pd.Timestamp(day) in dates and model in MODEL_NAMES
+        ]
+        if stored:
+            st.caption("Gemini examples")
+            multiple_models = len({model for _, model in stored}) > 1
+            for col, (day, model) in zip(st.columns(len(stored)), stored):
+                label = f"{date_label(day)} · {MODEL_NAMES[model]}" if multiple_models else date_label(day)
+                col.button(label, key=f"gemini-example-{day.date()}-{model}", width="stretch",
+                           on_click=_select_replay, args=(day, model))
     left, right = st.columns(2)
     with left:
         target = st.selectbox(

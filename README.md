@@ -6,7 +6,7 @@ A reproducible portfolio risk pipeline for ten U.S. industries. It estimates the
 
 [**Open the live demo**](https://tailrisk-lab.streamlit.app/)
 
-The public demo uses synthetic returns. Daily replay always provides a fact-based summary and can display saved Gemini examples. It makes no requests to an AI provider. The free host may go to sleep between visits. If prompted, wake the app to load the dashboard.
+The public demo uses synthetic returns and makes no requests to an AI provider. In **Daily replay**, choose a date under **Gemini examples** to see a saved brief. The free host may go to sleep between visits. If prompted, wake the app to load the dashboard.
 
 ## Run the demo
 
@@ -79,6 +79,8 @@ The simulated portfolio holds 10% in each industry at the start of each trading 
 Model selection uses 2015–2020 mean pinball loss. The 2021–2025 period assesses the locked approach in an expanding-window replay using only earlier observations at each refit. Report breach rates, longest breach streak, and the largest miss next to pinball loss. The two stress windows are March 2020 and calendar 2022. [Pinball loss definition](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.mean_pinball_loss.html)
 
 ## Optional AI brief
+
+The [saved Gemini selections](docs/gemini-demo.json) cover March 16, 2020, June 13, 2022, and April 7, 2025 in the synthetic replay. They were generated in Google AI Studio with Gemini 3.1 Flash-Lite and no API key selected. The hosted app loads those selections from the repository and renders the figures locally.
 
 When running locally with Gemini configured, click **Generate AI brief** in **Daily replay**. Gemini 3.1 Flash-Lite selects from structured fact IDs. Python validates that selection and renders the figures. A missing key, exhausted quota, invalid response, or unavailable provider leaves the fact-based Python summary in place. The local feature makes one request per click and has no paid-provider fallback. [Gemini model and pricing](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite#pricing)
 

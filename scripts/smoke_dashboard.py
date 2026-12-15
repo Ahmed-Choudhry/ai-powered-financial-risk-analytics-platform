@@ -64,10 +64,13 @@ if hosted:
         loader.return_value = DemoBriefs(
             model=GEMINI_MODEL,
             source_sha256=source_digest,
-            selections={"2020-03-16": {"volatility_adjusted": selection}},
+            selections={"2022-06-13": {"volatility_adjusted": selection}},
         )
-        app.selectbox(key="day-model").select("volatility_adjusted").run()
+        app.run()
+        app.button(key="gemini-example-2022-06-13-volatility_adjusted").click().run()
         assert_healthy(app)
+        assert pd.Timestamp(app.selectbox(key="day-target").value).date() == date(2022, 6, 13)
+        assert app.selectbox(key="day-model").value == "volatility_adjusted"
         assert any("Gemini example" in caption.value for caption in app.caption)
         assert all(button.key != "ai-brief-button" for button in app.button)
         request.assert_not_called()
