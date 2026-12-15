@@ -10,8 +10,14 @@ from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-os.environ.setdefault("TAILRISK_DB", str(ROOT / "data" / "demo" / "tailrisk.duckdb"))
-os.environ.pop("OPENAI_API_KEY", None)
+hosted = "--hosted" in sys.argv[1:]
+if hosted:
+    # Cloud mode must remain API-free even if an OpenAI key is present.
+    os.environ["OPENAI_API_KEY"] = "unused-hosted-test-key"
+    os.environ["TAILRISK_DB"] = str(ROOT / "data" / "unused-hosted-test.duckdb")
+else:
+    os.environ.setdefault("TAILRISK_DB", str(ROOT / "data" / "demo" / "tailrisk.duckdb"))
+    os.environ.pop("OPENAI_API_KEY", None)
 
 
 def assert_healthy(app: AppTest) -> None:
@@ -19,7 +25,8 @@ def assert_healthy(app: AppTest) -> None:
     assert not app.error, [error.value for error in app.error]
 
 
-app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=40).run()
+entrypoint = "streamlit_app.py" if hosted else "app.py"
+app = AppTest.from_file(str(ROOT / entrypoint), default_timeout=120).run()
 assert_healthy(app)
 assert [tab.label for tab in app.tabs] == [
     "Portfolio", "Model comparison", "Daily replay", "Data quality"
@@ -39,7 +46,12 @@ assert app.selectbox(key="forecast-period").value == "holdout"
 app.selectbox(key="day-model").select("gradient_boosting").run()
 assert_healthy(app)
 assert app.selectbox(key="day-model").value == "gradient_boosting"
-app.button(key="ai-brief-button").click().run()
-assert_healthy(app)
-assert any("AI brief was unavailable" in caption.value for caption in app.caption)
-print("Dashboard smoke passed through all four views, model selection, and AI fallback.")
+if hosted:
+    assert all(button.key != "ai-brief-button" for button in app.button)
+    assert any("Fact-based summary" in caption.value for caption in app.caption)
+    print("Hosted smoke passed with a freshly built demo database and no provider controls.")
+else:
+    app.button(key="ai-brief-button").click().run()
+    assert_healthy(app)
+    assert any("AI brief was unavailable" in caption.value for caption in app.caption)
+    print("Dashboard smoke passed through all four views, model selection, and AI fallback.")

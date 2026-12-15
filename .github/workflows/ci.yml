@@ -26,6 +26,7 @@ jobs:
       - run: python scripts/smoke_dashboard.py
         env:
           TAILRISK_DB: data/demo/tailrisk.duckdb
+      - run: python scripts/smoke_dashboard.py --hosted
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-backtest

@@ -1,38 +1,12 @@
 """Command-line entry points for building, evaluating, and serving TailRisk."""
 
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def _source_revision() -> str | None:
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT,
-            capture_output=True, text=True, check=True,
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return result.stdout.strip()
-
-
-def _build(db: Path, data_dir: Path, source: Path | None, end_year: int,
-           report: Path, *, source_url: str | None = None) -> dict:
-    from .model import run_backtest
-    from .pipeline import load_snapshot, transform
-
-    metadata = load_snapshot(db, data_dir, source, source_url=source_url)
-    print(json.dumps({"ingest": metadata}, default=str), flush=True)
-    transform(db, data_dir)
-    results = run_backtest(db, end_year=end_year, report_path=report,
-                           source_revision=_source_revision())
-    print(f"Backtest report written to {report}", flush=True)
-    return results
+from .build import ROOT, build_demo, build_snapshot, source_revision
 
 
 def _serve(db: Path, host: str, port: int) -> int:
@@ -68,17 +42,15 @@ def main(argv: list[str] | None = None) -> int:
             return _serve(args.db.resolve(), args.host, args.port)
 
         data_dir = args.data_dir.resolve()
-        db = data_dir / "tailrisk.duckdb"
-        report = data_dir / "backtest.json"
         if args.command == "demo":
-            from .demo import DEMO_SOURCE, write_demo_zip
-
-            source = write_demo_zip(data_dir / "synthetic_market.zip")
-            _build(db, data_dir, source, 2025, report, source_url=DEMO_SOURCE)
+            db = build_demo(data_dir, revision=source_revision())
             if not args.no_serve:
                 return _serve(db, args.host, args.port)
         else:
-            _build(db, data_dir, args.zip.resolve() if args.zip else None, args.end_year, report)
+            build_snapshot(
+                data_dir, args.zip.resolve() if args.zip else None, args.end_year,
+                revision=source_revision(),
+            )
         return 0
     except (OSError, ValueError, RuntimeError) as error:
         print(f"TailRisk: {error}", file=sys.stderr)

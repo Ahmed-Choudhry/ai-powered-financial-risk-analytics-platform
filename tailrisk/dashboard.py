@@ -408,7 +408,7 @@ def industry_figure(block: pd.DataFrame) -> go.Figure:
     return fig
 
 
-def show_day(data: dict) -> None:
+def show_day(data: dict, *, enable_ai: bool) -> None:
     forecasts, contributions = data["forecasts"], data["contributions"]
     if forecasts.empty or contributions.empty:
         readiness()
@@ -462,11 +462,11 @@ def show_day(data: dict) -> None:
             facts["vol_21"] = float(prior_volatility.iloc[0])
         brief_key = (str(row["run_id"]), facts["target_date"], model)
         brief_body = st.container(key="brief-body")
-        if st.button("Generate AI brief", key="ai-brief-button"):
+        if enable_ai and st.button("Generate AI brief", key="ai-brief-button"):
             with st.spinner("Selecting facts for this trading day…"):
                 response = generate_brief(facts, use_ai=True)
                 st.session_state["ai_brief"] = (brief_key, response)
-        cached = st.session_state.get("ai_brief")
+        cached = st.session_state.get("ai_brief") if enable_ai else None
         response = cached[1] if cached and cached[0] == brief_key else generate_brief(facts)
         with brief_body:
             st.caption("AI-selected facts" if response["mode"] == "ai" else "Fact-based summary")
@@ -542,8 +542,11 @@ def show_pipeline(data: dict) -> None:
         )
 
 
-def render(db_path: Path) -> None:
+def configure_page() -> None:
     st.set_page_config(page_title="TailRisk Lab · Portfolio risk", layout="wide")
+
+
+def render(db_path: Path, *, enable_ai: bool = True) -> None:
     st.html(STYLES)
 
     data = {}
@@ -580,6 +583,6 @@ def render(db_path: Path) -> None:
     with models:
         show_models(data)
     with day:
-        show_day(data)
+        show_day(data, enable_ai=enable_ai)
     with pipeline:
         show_pipeline(data)
